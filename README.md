@@ -21,6 +21,9 @@ certificates at both. .NET 10, OpenSSL for the PKI, nothing else.
 ## Run it
 
 Requirements: .NET 10 SDK, bash and OpenSSL 3 on `PATH` (on Windows, Git Bash and the OpenSSL it ships work).
+The results in `results/` were produced with OpenSSL 3.2.4, the one Git for Windows ships. OpenSSL 3.2 reached end of
+life on 23 November 2025 and gets no more public security fixes, so it is fine for this demo but not for real use:
+for a real PKI use a supported release, such as 3.5 LTS (supported until 8 April 2030).
 Port 5480 must be free: the CRL URL inside the certificates points there.
 
 ```bash
