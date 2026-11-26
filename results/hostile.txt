@@ -1,0 +1,73 @@
+# runtime 10.0.12, Microsoft Windows 10.0.26200
+## H9a CRL distribution point unreachable, first revocation check of the server and of this process
+H9a K billing-crl-offline: chain=invalid [RevocationStatusUnknown, OfflineRevocation]
+H9a billing-crl-offline GET /whoami -> HttpRequestException > IOException > Win32Exception: The certificate chain was issued by an authority that is not trusted. (4.23 s)
+## H1a no client certificate, first connection of this process
+H1a (no certificate) GET /whoami -> HttpRequestException > IOException > SocketException: An established connection was aborted by the software in your host machine. (0.11 s)
+## H1b billing first, then a handler with no client certificate, same process
+H1b billing GET /whoami -> 200 {"workload":"spiffe://nippysoft.test/billing","serial":"1001","notAfter":"2026-11-27T03:36:42.0000000Z","tls":"Tls13"} (0.13 s)
+H1b (no certificate) GET /whoami -> 200 {"workload":"spiffe://nippysoft.test/billing","serial":"1001","notAfter":"2026-11-27T03:36:42.0000000Z","tls":"Tls13"} (0.02 s)
+## H1c the same, but the handler without certificate sets AllowTlsResume = false (another credential cache key)
+H1c (no certificate, AllowTlsResume=false) GET /whoami -> HttpRequestException > IOException > SocketException: An established connection was aborted by the software in your host machine. (0.02 s)
+## C1 valid billing certificate
+C1 billing GET /whoami -> 200 {"workload":"spiffe://nippysoft.test/billing","serial":"1001","notAfter":"2026-11-27T03:36:42.0000000Z","tls":"Tls13"} (0.11 s)
+C1 billing GET /orders -> 200 [{"id":1001,"total":250.00},{"id":1002,"total":74.90}] (0.03 s)
+## H2 same names, signed by a rogue root CA
+H2 billing-rogue GET /whoami -> HttpRequestException > IOException > Win32Exception: The certificate chain was issued by an authority that is not trusted. (0.02 s)
+## H3 self-signed copy of billing
+H3 billing-selfsigned GET /whoami -> HttpRequestException > IOException > Win32Exception: The certificate chain was issued by an authority that is not trusted. (0.01 s)
+## H4 expired yesterday
+H4 billing-expired GET /whoami -> HttpRequestException > IOException > Win32Exception: The certificate chain was issued by an authority that is not trusted. (0.03 s)
+## H5 not valid for 30 more days
+H5 billing-future GET /whoami -> HttpRequestException > IOException > Win32Exception: The certificate chain was issued by an authority that is not trusted. (0.02 s)
+## H6 right CA, serverAuth EKU only
+H6 billing-serverauth GET /whoami -> HttpRequestException > IOException > Win32Exception: The certificate chain was issued by an authority that is not trusted. (0.02 s)
+## H7 signed by the billing leaf (CA:FALSE), billing sent as an intermediate
+H7 billing-by-leaf GET /whoami -> HttpRequestException > IOException > Win32Exception: The certificate chain was issued by an authority that is not trusted. (0.05 s)
+## H8 revoked in the CRL (keyCompromise)
+H8 billing-revoked GET /whoami -> HttpRequestException > IOException > Win32Exception: The certificate chain was issued by an authority that is not trusted. (0.02 s)
+## H9b CRL distribution point unreachable, after the issuer's CRL was read for other certificates
+H9b billing-crl-offline GET /whoami -> 200 {"workload":"spiffe://nippysoft.test/billing","serial":"100A","notAfter":"2026-11-27T03:36:44.0000000Z","tls":"Tls13"} (0.02 s)
+## H10 valid certificate, workload not allowed to read orders
+H10 reports GET /whoami -> 200 {"workload":"spiffe://nippysoft.test/reports","serial":"1003","notAfter":"2026-11-27T03:36:43.0000000Z","tls":"Tls13"} (0.03 s)
+H10 reports GET /orders -> 403  (0.04 s)
+## H11 two URI SANs (billing and admin)
+H11 billing-two-uris GET /whoami -> 403  (0.03 s)
+H11 billing-two-uris GET /orders -> 403  (0.03 s)
+## H12 no SAN, CN=billing only
+H12 billing-cn-only GET /whoami -> 403  (0.03 s)
+H12 billing-cn-only GET /orders -> 403  (0.03 s)
+## H13 reports certificate plus forwarded-certificate headers carrying the billing certificate
+H13 reports GET /orders -> 403  (0.04 s)
+## H14 server certificate from a rogue root CA, valid client certificate
+H14 billing GET https://localhost:5444/whoami -> HttpRequestException > AuthenticationException: The remote certificate is invalid because of errors in the certificate chain: NotSignatureValid, RevocationStatusUnknown, OfflineRevocation (0.03 s)
+## H15 right server certificate, wrong host name (127.0.0.1 instead of localhost)
+H15 billing GET https://127.0.0.1:5443/whoami -> HttpRequestException > AuthenticationException: The remote certificate is invalid according to the validation procedure: RemoteCertificateNameMismatch (0.02 s)
+## H16 the same rogue server with server validation turned off
+H16 billing GET https://localhost:5444/whoami -> 200 rogue server (0.06 s)
+## H19 billing loaded straight from PEM (ephemeral private key), no PKCS#12 round trip
+H19 billing (ephemeral key) GET /whoami -> HttpRequestException > AuthenticationException > Win32Exception: The credentials supplied to the package were not recognized (0.00 s)
+## H17 Kestrel RequireCertificate, no ClientCertificateValidation callback (documentation sample)
+H17 billing GET /whoami -> HttpRequestException > IOException > SocketException: An established connection was aborted by the software in your host machine. (0.05 s)
+H17 billing-rogue GET /whoami -> HttpRequestException > IOException > SocketException: An established connection was aborted by the software in your host machine. (0.02 s)
+## H18 Kestrel AllowAnyClientCertificate + AddCertificate() with default options
+H18 billing GET /whoami -> 403  (0.08 s)
+H18 billing-rogue GET /whoami -> 403  (0.02 s)
+## R1 rotation without restart: handler lifetime 1 s, certificate switched from billing to billing-next
+R1 before -> {"workload":"spiffe://nippysoft.test/billing","serial":"1001","notAfter":"2026-11-27T03:36:42.0000000Z","tls":"Tls13"}
+R1 right after the switch -> {"workload":"spiffe://nippysoft.test/billing","serial":"1001","notAfter":"2026-11-27T03:36:42.0000000Z","tls":"Tls13"}
+R1 after 1.5 s -> {"workload":"spiffe://nippysoft.test/billing","serial":"1002","notAfter":"2026-11-27T03:36:42.0000000Z","tls":"Tls13"}
+## K validator and identity per certificate (no network)
+K billing: chain=valid [NoError] identity=spiffe://nippysoft.test/billing (0.01 s)
+K billing-next: chain=valid [NoError] identity=spiffe://nippysoft.test/billing (0.01 s)
+K reports: chain=valid [NoError] identity=spiffe://nippysoft.test/reports (0.01 s)
+K billing-rogue: chain=invalid [NotSignatureValid, RevocationStatusUnknown, OfflineRevocation] identity=spiffe://nippysoft.test/billing (0.01 s)
+K billing-selfsigned: chain=invalid [UntrustedRoot] identity=spiffe://nippysoft.test/billing (0.01 s)
+K billing-expired: chain=invalid [NotTimeValid] identity=spiffe://nippysoft.test/billing (0.01 s)
+K billing-future: chain=invalid [NotTimeValid] identity=spiffe://nippysoft.test/billing (0.01 s)
+K billing-serverauth: chain=invalid [NotValidForUsage] identity=spiffe://nippysoft.test/billing (0.01 s)
+K billing-by-leaf: chain=invalid [NotValidForUsage, InvalidBasicConstraints] identity=spiffe://nippysoft.test/billing (0.04 s)
+K billing-revoked: chain=invalid [Revoked] identity=spiffe://nippysoft.test/billing (0.01 s)
+K billing-crl-offline: chain=valid [NoError] identity=spiffe://nippysoft.test/billing (0.01 s)
+K billing-two-uris: chain=valid [NoError] identity=(none) (0.01 s)
+K billing-cn-only: chain=valid [NoError] identity=(none) (0.01 s)

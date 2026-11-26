@@ -1,0 +1,110 @@
+# OpenSSL configuration for the demo PKI: an offline root, one issuing CA and short-lived leaf certificates.
+# make-certs.sh exports every ${ENV::...} variable before calling openssl.
+
+[ ca ]
+default_ca = issuing_ca
+
+[ root_ca ]
+dir              = ${ENV::OUT}/root-db
+database         = $dir/index.txt
+new_certs_dir    = $dir/newcerts
+serial           = $dir/serial
+crlnumber        = $dir/crlnumber
+certificate      = ${ENV::OUT}/root.pem
+private_key      = ${ENV::OUT}/root.key
+default_md       = sha256
+default_crl_days = 1
+policy           = policy_any
+unique_subject   = no
+copy_extensions  = none
+
+[ issuing_ca ]
+dir              = ${ENV::OUT}/issuing-db
+database         = $dir/index.txt
+new_certs_dir    = $dir/newcerts
+serial           = $dir/serial
+crlnumber        = $dir/crlnumber
+certificate      = ${ENV::OUT}/issuing.pem
+private_key      = ${ENV::OUT}/issuing.key
+default_md       = sha256
+default_crl_days = 1
+policy           = policy_any
+unique_subject   = no
+copy_extensions  = none
+
+[ policy_any ]
+commonName = supplied
+
+[ req ]
+distinguished_name = req_dn
+prompt             = no
+
+[ req_dn ]
+CN = unused
+
+# Root CA: signs only the issuing CA and its own CRL. Its key stays offline in a real deployment.
+[ root_ext ]
+basicConstraints     = critical, CA:TRUE
+keyUsage             = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+
+# Issuing CA: may sign leaf certificates only (pathlen:0).
+[ issuing_ext ]
+basicConstraints       = critical, CA:TRUE, pathlen:0
+keyUsage               = critical, keyCertSign, cRLSign
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid
+crlDistributionPoints  = URI:${ENV::ROOT_CRL_URL}
+
+# Server certificate: TLS server authentication for the host name in SAN.
+[ server_ext ]
+basicConstraints       = critical, CA:FALSE
+keyUsage               = critical, digitalSignature
+extendedKeyUsage       = serverAuth
+subjectAltName         = ${ENV::SAN}
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid
+crlDistributionPoints  = URI:${ENV::CRL_URL}
+
+# Client certificate: TLS client authentication; the workload identity is a URI in SAN.
+[ client_ext ]
+basicConstraints       = critical, CA:FALSE
+keyUsage               = critical, digitalSignature
+extendedKeyUsage       = clientAuth
+subjectAltName         = ${ENV::SAN}
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid
+crlDistributionPoints  = URI:${ENV::CRL_URL}
+
+# Hostile: issued by the right CA, but only for server authentication.
+[ client_serverauth_ext ]
+basicConstraints       = critical, CA:FALSE
+keyUsage               = critical, digitalSignature
+extendedKeyUsage       = serverAuth
+subjectAltName         = ${ENV::SAN}
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid
+crlDistributionPoints  = URI:${ENV::CRL_URL}
+
+# Hostile: right CA and usage, but no SAN; only the subject common name names the workload.
+[ client_nosan_ext ]
+basicConstraints       = critical, CA:FALSE
+keyUsage               = critical, digitalSignature
+extendedKeyUsage       = clientAuth
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid
+crlDistributionPoints  = URI:${ENV::CRL_URL}
+
+# Hostile: self-signed copy of a client certificate (no CA behind it).
+[ selfsigned_client_ext ]
+basicConstraints     = critical, CA:FALSE
+keyUsage             = critical, digitalSignature
+extendedKeyUsage     = clientAuth
+subjectAltName       = ${ENV::SAN}
+subjectKeyIdentifier = hash
+
+# Rogue root CA used to build certificates that must be rejected.
+[ rogue_root_ext ]
+basicConstraints     = critical, CA:TRUE
+keyUsage             = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
