@@ -9,7 +9,7 @@ public static class WorkloadIdentity
 {
     public const string TrustDomain = "spiffe://nippysoft.test/";
 
-    // Exactly one URI SAN, inside our trust domain, with a non-empty path. Anything else: null.
+    // Exactly one URI SAN, inside our trust domain, with a valid SPIFFE ID path. Anything else: null.
     public static string? TryRead(X509Certificate2 certificate)
     {
         IReadOnlyList<string> uris;
@@ -28,7 +28,23 @@ public static class WorkloadIdentity
         }
 
         var uri = uris[0];
-        return uri.StartsWith(TrustDomain, StringComparison.Ordinal) && uri.Length > TrustDomain.Length ? uri : null;
+        return uri.StartsWith(TrustDomain, StringComparison.Ordinal) && IsValidPath(uri[TrustDomain.Length..]) ? uri : null;
+    }
+
+    // SPIFFE ID standard, section 2.2: segments of letters, digits, ".", "-" and "_" only, never empty, "." or "..".
+    // An empty segment also rejects an empty path, "//" and a trailing "/"; the character rule rejects
+    // percent-encoding, a query ("?") and a fragment ("#").
+    public static bool IsValidPath(string path)
+    {
+        foreach (var segment in path.Split('/'))
+        {
+            if (segment is "" or "." or ".." || !segment.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // RFC 5280, section 4.2.1.6: GeneralNames is a SEQUENCE; a URI is [6] IA5String.

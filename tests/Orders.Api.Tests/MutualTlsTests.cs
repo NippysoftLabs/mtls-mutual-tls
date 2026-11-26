@@ -191,4 +191,28 @@ public sealed class MutualTlsTests(PkiFixture fixture)
         Assert.Equal(uriCount, WorkloadIdentity.ReadUriNames(certificate).Count);
         Assert.Equal(identity, WorkloadIdentity.TryRead(certificate));
     }
+
+    // SPIFFE ID standard, section 2.2. The URIs are written raw, so nothing normalizes them first.
+    [Theory]
+    [InlineData("spiffe://nippysoft.test/billing", true)]
+    [InlineData("spiffe://nippysoft.test/team-a/billing_v2.1", true)]
+    [InlineData("spiffe://nippysoft.test/Billing", true)]
+    [InlineData("spiffe://nippysoft.test/...", true)]
+    [InlineData("spiffe://nippysoft.test/../admin", false)]
+    [InlineData("spiffe://nippysoft.test/billing/../admin", false)]
+    [InlineData("spiffe://nippysoft.test/./billing", false)]
+    [InlineData("spiffe://nippysoft.test/billing/.", false)]
+    [InlineData("spiffe://nippysoft.test/billing?x=1", false)]
+    [InlineData("spiffe://nippysoft.test/billing#admin", false)]
+    [InlineData("spiffe://nippysoft.test/bill%69ng", false)]
+    [InlineData("spiffe://nippysoft.test/billing/", false)]
+    [InlineData("spiffe://nippysoft.test//billing", false)]
+    [InlineData("spiffe://nippysoft.test/billing//x", false)]
+    [InlineData("spiffe://nippysoft.test/bil ling", false)]
+    [InlineData("spiffe://nippysoft.test/", false)]
+    public void Identity_path_follows_the_spiffe_id_rules(string uri, bool accepted)
+    {
+        using var certificate = Demo.Pki.RawSanCertificate.WithUris(uri);
+        Assert.Equal(accepted ? uri : null, WorkloadIdentity.TryRead(certificate));
+    }
 }

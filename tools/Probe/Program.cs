@@ -223,6 +223,23 @@ foreach (var name in names)
         $"identity={WorkloadIdentity.TryRead(certificate) ?? "(none)"} ({watch.Elapsed.TotalSeconds:0.00} s)");
 }
 
+// SPIFFE ID path rules (section 2.2) on raw URI SANs, written byte for byte.
+Console.WriteLine("## W identity from raw URI SANs (SPIFFE ID path rules)");
+string[] rawUris =
+[
+    "spiffe://nippysoft.test/billing", "spiffe://nippysoft.test/team-a/billing_v2.1", "spiffe://nippysoft.test/Billing",
+    "spiffe://nippysoft.test/...", "spiffe://nippysoft.test/../admin", "spiffe://nippysoft.test/billing/../admin",
+    "spiffe://nippysoft.test/./billing", "spiffe://nippysoft.test/billing/.", "spiffe://nippysoft.test/billing?x=1",
+    "spiffe://nippysoft.test/billing#admin", "spiffe://nippysoft.test/bill%69ng", "spiffe://nippysoft.test/billing/",
+    "spiffe://nippysoft.test//billing", "spiffe://nippysoft.test/billing//x", "spiffe://nippysoft.test/bil ling",
+    "spiffe://nippysoft.test/", "SPIFFE://nippysoft.test/billing",
+];
+foreach (var raw in rawUris)
+{
+    using var certificate = RawSanCertificate.WithUris(raw);
+    Console.WriteLine($"W [{raw}] -> identity={WorkloadIdentity.TryRead(certificate) ?? "(none)"}");
+}
+
 static string Short(string text) => text.Length <= 160 ? text : text[..160] + "...";
 
 static string Describe(Exception ex)
