@@ -4,18 +4,20 @@ TLS client certificate check 1001: NoError
 TLS client certificate check 1001: NoError
 TLS client certificate check 1001: NoError
 TLS client certificate check 1001: NoError
-TLS client certificate check 13AE30CB05D5F228: NotSignatureValid, RevocationStatusUnknown, OfflineRevocation
-TLS rejected client certificate CN=billing (13AE30CB05D5F228): NotSignatureValid, RevocationStatusUnknown, OfflineRevocation
-TLS client certificate check 5F2543BACA1601DA92E27020B0AA86700FC22851: UntrustedRoot
-TLS rejected client certificate CN=billing (5F2543BACA1601DA92E27020B0AA86700FC22851): UntrustedRoot
+TLS client certificate check 3F4793F9A8B39D2A: NotSignatureValid, RevocationStatusUnknown, OfflineRevocation, UnexpectedChain (2 certificates)
+TLS rejected client certificate CN=billing (3F4793F9A8B39D2A): NotSignatureValid, RevocationStatusUnknown, OfflineRevocation, UnexpectedChain (2 certificates)
+TLS client certificate check 2AE2E4443E28E6D26C8351E1D4F216B187F02B24: UntrustedRoot, UnexpectedChain (1 certificates)
+TLS rejected client certificate CN=billing (2AE2E4443E28E6D26C8351E1D4F216B187F02B24): UntrustedRoot, UnexpectedChain (1 certificates)
 TLS client certificate check 1004: NotTimeValid
 TLS rejected client certificate CN=billing (1004): NotTimeValid
 TLS client certificate check 1005: NotTimeValid
 TLS rejected client certificate CN=billing (1005): NotTimeValid
 TLS client certificate check 1006: NotValidForUsage
 TLS rejected client certificate CN=billing (1006): NotValidForUsage
-TLS client certificate check 2001: NotValidForUsage, InvalidBasicConstraints
-TLS rejected client certificate CN=billing (2001): NotValidForUsage, InvalidBasicConstraints
+TLS client certificate check 2001: NotValidForUsage, InvalidBasicConstraints, UnexpectedChain (4 certificates)
+TLS rejected client certificate CN=billing (2001): NotValidForUsage, InvalidBasicConstraints, UnexpectedChain (4 certificates)
+TLS client certificate check 3001: InvalidBasicConstraints, RevocationStatusUnknown, OfflineRevocation, UnexpectedChain (4 certificates)
+TLS rejected client certificate CN=billing (3001): InvalidBasicConstraints, RevocationStatusUnknown, OfflineRevocation, UnexpectedChain (4 certificates)
 TLS client certificate check 1009: Revoked
 TLS rejected client certificate CN=billing (1009): Revoked
 TLS client certificate check 100A: NoError

@@ -103,6 +103,14 @@ extendedKeyUsage     = clientAuth
 subjectAltName       = ${ENV::SAN}
 subjectKeyIdentifier = hash
 
+# Hostile: a CA issued by the issuing CA, whose pathlen:0 forbids it.
+[ subca_ext ]
+basicConstraints       = critical, CA:TRUE
+keyUsage               = critical, keyCertSign, cRLSign
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid
+crlDistributionPoints  = URI:${ENV::CRL_URL}
+
 # Rogue root CA used to build certificates that must be rejected.
 [ rogue_root_ext ]
 basicConstraints     = critical, CA:TRUE

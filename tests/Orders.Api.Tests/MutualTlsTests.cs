@@ -180,6 +180,25 @@ public sealed class MutualTlsTests(PkiFixture fixture)
         Assert.Contains("InvalidBasicConstraints", result.Status);
     }
 
+    // The issuing CA has pathlen:0, yet it signed a CA (subca). The chain must stop at leaf, issuing CA, root.
+    [Fact]
+    public void Validator_rejects_a_ca_below_the_issuing_ca()
+    {
+        var validator = new ClientCertificateValidator(fixture.Pki.Root, fixture.Pki.Issuing);
+        using var sent = new X509Chain();
+        sent.ChainPolicy.ExtraStore.Add(fixture.Pki.LoadPublic("subca"));
+        var result = validator.Validate(fixture.Pki.LoadPublic("billing-under-subca"), sent);
+        Assert.False(result.IsValid);
+        Assert.Contains("UnexpectedChain", result.Status);
+    }
+
+    [Fact]
+    public async Task Handshake_refuses_a_certificate_issued_below_the_issuing_ca()
+    {
+        using var http = Client("billing-under-subca", fixture.Pki.LoadPublic("subca"));
+        await Assert.ThrowsAsync<HttpRequestException>(() => http.GetAsync("/whoami", _ct));
+    }
+
     [Theory]
     [InlineData("billing", 1, "spiffe://nippysoft.test/billing")]
     [InlineData("billing-two-uris", 2, null)]

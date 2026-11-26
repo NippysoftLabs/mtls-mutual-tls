@@ -91,6 +91,9 @@ await CaseAsync("H6", "right CA, serverAuth EKU only", "billing-serverauth", "/w
 Console.WriteLine("## H7 signed by the billing leaf (CA:FALSE), billing sent as an intermediate");
 Console.WriteLine($"H7 billing-by-leaf GET /whoami -> {await CallAsync("billing-by-leaf", "/whoami", [pki.LoadPublic("billing")])}");
 
+Console.WriteLine("## H20 issued by a CA that the issuing CA signed despite its pathlen:0, subca sent as an intermediate");
+Console.WriteLine($"H20 billing-under-subca GET /whoami -> {await CallAsync("billing-under-subca", "/whoami", [pki.LoadPublic("subca")])}");
+
 await CaseAsync("H8", "revoked in the CRL (keyCompromise)", "billing-revoked", "/whoami");
 await CaseAsync("H9b", "CRL distribution point unreachable, after the issuer's CRL was read for other certificates", "billing-crl-offline", "/whoami");
 await CaseAsync("H10", "valid certificate, workload not allowed to read orders", "reports", "/whoami", "/orders");
@@ -205,16 +208,17 @@ var validator = new ClientCertificateValidator(root, issuing);
 string[] names =
 [
     "billing", "billing-next", "reports", "billing-rogue", "billing-selfsigned", "billing-expired", "billing-future",
-    "billing-serverauth", "billing-by-leaf", "billing-revoked", "billing-crl-offline", "billing-two-uris", "billing-cn-only",
+    "billing-serverauth", "billing-by-leaf", "billing-under-subca", "billing-revoked", "billing-crl-offline",
+    "billing-two-uris", "billing-cn-only",
 ];
 foreach (var name in names)
 {
     var certificate = pki.LoadPublic(name);
     X509Chain? sent = null;
-    if (name == "billing-by-leaf")
+    if (name is "billing-by-leaf" or "billing-under-subca")
     {
         sent = new X509Chain();
-        sent.ChainPolicy.ExtraStore.Add(pki.LoadPublic("billing"));
+        sent.ChainPolicy.ExtraStore.Add(pki.LoadPublic(name == "billing-by-leaf" ? "billing" : "subca"));
     }
 
     var watch = Stopwatch.StartNew();

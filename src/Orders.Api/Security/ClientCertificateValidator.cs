@@ -44,8 +44,18 @@ public sealed class ClientCertificateValidator(X509Certificate2 root, X509Certif
             .Where(s => s.Status != X509ChainStatusFlags.NoError)
             .Select(s => s.Status.ToString())
             .Distinct()
-            .ToArray();
-        return new ValidationResult(valid, problems.Length == 0 ? "NoError" : string.Join(", ", problems));
+            .ToList();
+
+        // Our PKI has one issuing CA, so the chain must be exactly leaf, issuing CA, root. The issuing CA's
+        // pathlen:0 should already stop a CA signed by it; this check does not depend on the platform enforcing it.
+        var elements = chain.ChainElements;
+        if (elements.Count != 3 || !elements[1].Certificate.RawDataMemory.Span.SequenceEqual(issuing.RawDataMemory.Span))
+        {
+            valid = false;
+            problems.Add($"UnexpectedChain ({elements.Count} certificates)");
+        }
+
+        return new ValidationResult(valid, problems.Count == 0 ? "NoError" : string.Join(", ", problems));
     }
 
     public sealed record ValidationResult(bool IsValid, string Status);

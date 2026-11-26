@@ -107,10 +107,19 @@ openssl crl -in "$OUT/issuing.crl.pem" -outform DER -out "$OUT/crl/issuing.crl"
 openssl crl -in "$OUT/root.crl.pem" -outform DER -out "$OUT/crl/root.crl"
 echo "$RUN" > "$OUT/crl/run.txt"
 
+# A CA signed by the issuing CA despite its pathlen:0, and a billing client certificate under it.
+# Issued after the CRLs, so the serials above and the CRL contents do not change.
+issue subca "Nippysoft Demo Sub CA" subca_ext -days 1
+key billing-under-subca
+openssl req -new -key "$OUT/billing-under-subca.key" -subj "/CN=billing" -config "$CNF" -out "$OUT/billing-under-subca.csr"
+SAN="URI:$TRUST/billing" openssl x509 -req -in "$OUT/billing-under-subca.csr" -CA "$OUT/subca.pem" -CAkey "$OUT/subca.key"   -set_serial 0x3001 -days 1 -extfile "$CNF" -extensions client_ext -out "$OUT/billing-under-subca.pem" 2>/dev/null
+rm "$OUT/billing-under-subca.csr"
+
 # Sanity check with OpenSSL itself: the good client verifies, the revoked one does not.
 cat "$OUT/root.pem" > "$OUT/trust.pem"
 cat "$OUT/issuing.crl.pem" "$OUT/root.crl.pem" > "$OUT/crls.pem"
 openssl verify -CAfile "$OUT/trust.pem" -untrusted "$OUT/issuing.pem" -purpose sslclient "$OUT/billing.pem"
 openssl verify -CAfile "$OUT/trust.pem" -untrusted "$OUT/issuing.pem" -CRLfile "$OUT/crls.pem" -crl_check_all \
   -purpose sslclient "$OUT/billing-revoked.pem" || true
+openssl verify -CAfile "$OUT/trust.pem" -untrusted "$OUT/issuing.pem" -untrusted "$OUT/subca.pem"   -purpose sslclient "$OUT/billing-under-subca.pem" || true
 ls "$OUT"
