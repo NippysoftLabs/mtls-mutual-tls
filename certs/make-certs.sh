@@ -10,7 +10,16 @@ export MSYS_NO_PATHCONV=1 # Git Bash on Windows: keep "/CN=..." as is.
 abs() { (cd "$1" && (pwd -W 2>/dev/null || pwd)); }
 HERE="$(abs "$(dirname "$0")")"
 TARGET="${1:-$HERE/out}"
-# Guard: the folder is emptied below, so only accept a new or empty folder, or one this script filled before.
+# Guards: the folder is emptied below. It must resolve to a subfolder of certs/ (".." and links resolved),
+# and be new, empty, or filled by this script before.
+# Git Bash: cygpath turns C:/... into /c/... so both paths compare in the same form.
+unix() { if command -v cygpath > /dev/null; then cygpath -u "$1"; else printf '%s' "$1"; fi; }
+CERTS_REAL="$(realpath -m "$(unix "$(dirname "$0")")")"
+TARGET_REAL="$(realpath -m "$(unix "$TARGET")")"
+case "$TARGET_REAL" in
+  "$CERTS_REAL"/?*) ;;
+  *) echo "Refusing to use $TARGET: the output folder must be inside $CERTS_REAL/." >&2; exit 1 ;;
+esac
 if [ -d "$TARGET" ] && [ -n "$(ls -A "$TARGET")" ] && [ ! -f "$TARGET/crl/run.txt" ]; then
   echo "Refusing to use $TARGET: it is not empty and was not created by make-certs.sh." >&2
   exit 1

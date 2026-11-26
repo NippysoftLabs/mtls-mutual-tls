@@ -8,7 +8,7 @@ using Orders.Api;
 
 namespace Orders.Api.Tests;
 
-// One fresh PKI (certs/make-certs.sh into a temporary folder), one CRL host and one Orders.Api for all tests.
+// One fresh PKI (certs/make-certs.sh into certs/test-<guid>), one CRL host and one Orders.Api for all tests.
 // Needs bash and OpenSSL 3 on PATH, and port 5480 free (the CRL URL inside the certificates).
 public sealed class PkiFixture : IAsyncLifetime
 {
@@ -22,8 +22,9 @@ public sealed class PkiFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         var repo = FindRepositoryRoot();
-        var directory = Path.Combine(Path.GetTempPath(), "mtls-tests-" + Guid.NewGuid().ToString("N"));
-        var script = Process.Start(new ProcessStartInfo("bash", ["certs/make-certs.sh", directory])
+        // make-certs.sh only writes inside certs/; certs/test-*/ is ignored by git and deleted at the end.
+        var directory = Path.Combine(repo, "certs", "test-" + Guid.NewGuid().ToString("N"));
+        var script = Process.Start(new ProcessStartInfo("bash", ["certs/make-certs.sh", Path.GetRelativePath(repo, directory).Replace('\\', '/')])
         {
             WorkingDirectory = repo,
             RedirectStandardOutput = true,

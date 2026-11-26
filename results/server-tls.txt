@@ -4,10 +4,10 @@ TLS client certificate check 1001: NoError
 TLS client certificate check 1001: NoError
 TLS client certificate check 1001: NoError
 TLS client certificate check 1001: NoError
-TLS client certificate check 00BB7B5559994157D9: NotSignatureValid, RevocationStatusUnknown, OfflineRevocation, UnexpectedChain (2 certificates)
-TLS rejected client certificate CN=billing (00BB7B5559994157D9): NotSignatureValid, RevocationStatusUnknown, OfflineRevocation, UnexpectedChain (2 certificates)
-TLS client certificate check 50B1FF284D026DA7F9E5BB1933249FCE30FCF98A: UntrustedRoot, UnexpectedChain (1 certificates)
-TLS rejected client certificate CN=billing (50B1FF284D026DA7F9E5BB1933249FCE30FCF98A): UntrustedRoot, UnexpectedChain (1 certificates)
+TLS client certificate check 244D39C095747C0D: NotSignatureValid, RevocationStatusUnknown, OfflineRevocation, UnexpectedChain (2 certificates)
+TLS rejected client certificate CN=billing (244D39C095747C0D): NotSignatureValid, RevocationStatusUnknown, OfflineRevocation, UnexpectedChain (2 certificates)
+TLS client certificate check 7C756ED44D378D3885AB382AEF4CA633BB9697BC: UntrustedRoot, UnexpectedChain (1 certificates)
+TLS rejected client certificate CN=billing (7C756ED44D378D3885AB382AEF4CA633BB9697BC): UntrustedRoot, UnexpectedChain (1 certificates)
 TLS client certificate check 1004: NotTimeValid
 TLS rejected client certificate CN=billing (1004): NotTimeValid
 TLS client certificate check 1005: NotTimeValid
