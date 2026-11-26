@@ -18,6 +18,8 @@ public sealed class ClientCertificateValidator(X509Certificate2 root, X509Certif
             RevocationMode = X509RevocationMode.Online,
             RevocationFlag = X509RevocationFlag.ExcludeRoot,
             UrlRetrievalTimeout = TimeSpan.FromSeconds(5),
+            // Never download an issuer named in the client's own certificate (AIA): ours is in ExtraStore.
+            DisableCertificateDownloads = true,
         };
         policy.CustomTrustStore.Add(root);
         policy.ExtraStore.Add(issuing);

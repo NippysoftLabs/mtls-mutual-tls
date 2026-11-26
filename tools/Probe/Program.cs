@@ -135,6 +135,53 @@ var ephemeral = X509Certificate2.CreateFromPemFile(
 Console.WriteLine("H19 billing (ephemeral key) GET /whoami -> " +
     await CallAsync(null, "/whoami", handler: MtlsHandler.Create(ephemeral, [issuing], root)));
 
+// AIA: certificates from an unknown CA whose AIA and CDP point at a listener on port 5491 (it answers after 30 s).
+await using (var aia = await AiaListener.StartAsync())
+{
+    void PrintHits(string id, DateTime start)
+    {
+        Console.WriteLine($"{id} listener requests: {aia.Hits.Count}");
+        foreach (var hit in aia.Hits)
+        {
+            Console.WriteLine($"{id}   GET .../{hit.Path.Split('/').Last()} UA={hit.UserAgent} from={hit.Process} at {(hit.At - start).TotalSeconds:+0.00;-0.00} s");
+        }
+    }
+
+    Console.WriteLine("## H21 client certificate from an unknown CA with AIA and CDP towards the listener (issuer not sent)");
+    var start = DateTime.UtcNow;
+    Console.WriteLine("H21 billing-aia GET /whoami -> " + await CallAsync("billing-aia", "/whoami", []));
+    await Task.Delay(TimeSpan.FromSeconds(35)); // late requests still arrive after the handshake ends
+    PrintHits("H21", start);
+
+    // H22: a server that sends only its leaf. Kestrel may itself try to download the issuer at start-up.
+    aia.Clear();
+    var serverStart = DateTime.UtcNow;
+    var aiaServerBuilder = WebApplication.CreateSlimBuilder();
+    aiaServerBuilder.Logging.ClearProviders();
+    aiaServerBuilder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(5447, l => l.UseHttps(pki.LoadWithKey("server-aia"))));
+    await using (var aiaServer = aiaServerBuilder.Build())
+    {
+        aiaServer.MapGet("/whoami", () => "aia server");
+        await aiaServer.StartAsync();
+        Console.WriteLine($"## H22 server certificate from an unknown CA with AIA and CDP towards the listener (server started in {(DateTime.UtcNow - serverStart).TotalSeconds:0.00} s)");
+        PrintHits("H22 start-up", serverStart);
+        foreach (var downloads in new[] { false, true })
+        {
+            aia.Clear();
+            var handler = MtlsHandler.Create(pki.LoadWithKey("billing"), [issuing], root);
+            handler.SslOptions.CertificateChainPolicy!.DisableCertificateDownloads = !downloads;
+            var label = downloads ? "H22b client with downloads ON (control)" : "H22a client as in the repo (downloads off)";
+            start = DateTime.UtcNow;
+            Console.WriteLine($"{label} GET https://localhost:5447/whoami -> " +
+                await CallAsync(null, "/whoami", url: "https://localhost:5447", handler: handler));
+            await Task.Delay(TimeSpan.FromSeconds(35));
+            PrintHits(label.Split(' ')[0], start);
+        }
+
+        await aiaServer.StopAsync();
+    }
+}
+
 // Two configurations from the documentation, without our CA in the machine store.
 await RunDocServerAsync(5445, "H17 Kestrel RequireCertificate, no ClientCertificateValidation callback (documentation sample)",
     https => https.ClientCertificateMode = ClientCertificateMode.RequireCertificate, addHandler: false);

@@ -1,9 +1,9 @@
 Running tests from .\tests\Orders.Api.Tests\bin\Debug\net10.0\Orders.Api.Tests.dll (net10.0|x64)
-.\tests\Orders.Api.Tests\bin\Debug\net10.0\Orders.Api.Tests.dll (net10.0|x64) passed (7s 135ms)
+.\tests\Orders.Api.Tests\bin\Debug\net10.0\Orders.Api.Tests.dll (net10.0|x64) passed (1m 23s 320ms)
 
 Test run summary: Passed!
-  total: 48
+  total: 50
   failed: 0
-  succeeded: 48
+  succeeded: 50
   skipped: 0
-  duration: 7s 461ms
+  duration: 1m 23s 668ms

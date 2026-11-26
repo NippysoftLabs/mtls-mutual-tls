@@ -20,6 +20,8 @@ public static class MtlsHandler
             TrustMode = X509ChainTrustMode.CustomRootTrust,
             RevocationMode = X509RevocationMode.Online,
             UrlRetrievalTimeout = TimeSpan.FromSeconds(5),
+            // Never download an issuer named in the server's certificate (AIA): the server sends its chain.
+            DisableCertificateDownloads = true,
         };
         serverPolicy.CustomTrustStore.Add(trustedRoot);
         serverPolicy.ApplicationPolicy.Add(ServerAuthentication);

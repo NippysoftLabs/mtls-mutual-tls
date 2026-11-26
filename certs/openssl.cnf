@@ -111,6 +111,23 @@ subjectKeyIdentifier   = hash
 authorityKeyIdentifier = keyid
 crlDistributionPoints  = URI:${ENV::CRL_URL}
 
+# Hostile: issued by an unknown CA, with AIA (where to download the issuer) and CDP pointing at a local listener.
+[ aia_client_ext ]
+basicConstraints       = critical, CA:FALSE
+keyUsage               = critical, digitalSignature
+extendedKeyUsage       = clientAuth
+subjectAltName         = ${ENV::SAN}
+authorityInfoAccess    = caIssuers;URI:${ENV::AIA_URL}
+crlDistributionPoints  = URI:${ENV::AIA_CRL_URL}
+
+[ aia_server_ext ]
+basicConstraints       = critical, CA:FALSE
+keyUsage               = critical, digitalSignature
+extendedKeyUsage       = serverAuth
+subjectAltName         = ${ENV::SAN}
+authorityInfoAccess    = caIssuers;URI:${ENV::AIA_URL}
+crlDistributionPoints  = URI:${ENV::AIA_CRL_URL}
+
 # Rogue root CA used to build certificates that must be rejected.
 [ rogue_root_ext ]
 basicConstraints     = critical, CA:TRUE

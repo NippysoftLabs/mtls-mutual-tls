@@ -34,6 +34,9 @@ public static class OrdersApp
                 https.ServerCertificateChain = [issuing];
                 // Request a client certificate in the handshake; no certificate, no connection.
                 https.ClientCertificateMode = ClientCertificateMode.RequireCertificate;
+                // SslStream builds a chain before the callback runs; give it our policy too, so that chain
+                // never downloads what the client's certificate points to (AIA). Not supported with HTTP/3.
+                https.OnAuthenticate = (_, ssl) => ssl.CertificateChainPolicy = validator.CreatePolicy();
                 // Once this callback is set, Kestrel no longer rejects on its own SslPolicyErrors
                 // (built against the machine store): the callback alone decides, so it checks our chain.
                 https.ClientCertificateValidation = (certificate, chain, _) =>

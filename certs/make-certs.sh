@@ -9,8 +9,14 @@ export MSYS_NO_PATHCONV=1 # Git Bash on Windows: keep "/CN=..." as is.
 # pwd -W gives a C:/... path in Git Bash (native openssl.exe cannot open /c/...); plain pwd elsewhere.
 abs() { (cd "$1" && (pwd -W 2>/dev/null || pwd)); }
 HERE="$(abs "$(dirname "$0")")"
-mkdir -p "${1:-$HERE/out}"
-export OUT="$(abs "${1:-$HERE/out}")"
+TARGET="${1:-$HERE/out}"
+# Guard: the folder is emptied below, so only accept a new or empty folder, or one this script filled before.
+if [ -d "$TARGET" ] && [ -n "$(ls -A "$TARGET")" ] && [ ! -f "$TARGET/crl/run.txt" ]; then
+  echo "Refusing to use $TARGET: it is not empty and was not created by make-certs.sh." >&2
+  exit 1
+fi
+mkdir -p "$TARGET"
+export OUT="$(abs "$TARGET")"
 CNF="$HERE/openssl.cnf"
 rm -rf "${OUT:?}"/*
 
@@ -20,6 +26,9 @@ CRL_BASE="http://localhost:5480/crl/$RUN"
 export ROOT_CRL_URL="$CRL_BASE/root.crl"
 export CRL_URL="$CRL_BASE/issuing.crl"
 export SAN="DNS:localhost"
+# Local listener for the AIA case: the probe records any request that reaches it.
+export AIA_URL="http://localhost:5491/aia/$RUN/issuer.cer"
+export AIA_CRL_URL="http://localhost:5491/aia/$RUN/issuer.crl"
 TRUST="spiffe://nippysoft.test"
 
 key() { openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$OUT/$1.key" 2>/dev/null; }
@@ -114,6 +123,19 @@ key billing-under-subca
 openssl req -new -key "$OUT/billing-under-subca.key" -subj "/CN=billing" -config "$CNF" -out "$OUT/billing-under-subca.csr"
 SAN="URI:$TRUST/billing" openssl x509 -req -in "$OUT/billing-under-subca.csr" -CA "$OUT/subca.pem" -CAkey "$OUT/subca.key"   -set_serial 0x3001 -days 1 -extfile "$CNF" -extensions client_ext -out "$OUT/billing-under-subca.pem" 2>/dev/null
 rm "$OUT/billing-under-subca.csr"
+
+# An unknown CA (not sent in the handshake) whose leaves carry AIA and CDP towards the local listener.
+key other-root
+openssl req -x509 -new -key "$OUT/other-root.key" -subj "/CN=Elsewhere Demo CA" -days 3650   -config "$CNF" -extensions rogue_root_ext -out "$OUT/other-root.pem"
+other() {
+  local name="$1" cn="$2" ext="$3"
+  key "$name"
+  openssl req -new -key "$OUT/$name.key" -subj "/CN=$cn" -config "$CNF" -out "$OUT/$name.csr"
+  openssl x509 -req -in "$OUT/$name.csr" -CA "$OUT/other-root.pem" -CAkey "$OUT/other-root.key"     -set_serial "0x$(openssl rand -hex 8)" -days 1 -extfile "$CNF" -extensions "$ext" -out "$OUT/$name.pem" 2>/dev/null
+  rm "$OUT/$name.csr"
+}
+SAN="URI:$TRUST/billing" other billing-aia billing aia_client_ext
+SAN="DNS:localhost" other server-aia localhost aia_server_ext
 
 # Sanity check with OpenSSL itself: the good client verifies, the revoked one does not.
 cat "$OUT/root.pem" > "$OUT/trust.pem"

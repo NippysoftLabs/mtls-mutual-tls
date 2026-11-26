@@ -180,6 +180,36 @@ public sealed class MutualTlsTests(PkiFixture fixture)
         Assert.Contains("InvalidBasicConstraints", result.Status);
     }
 
+    // AIA: a certificate from an unknown CA names a URL for its issuer. Neither the server nor the client
+    // code may download it. (Windows' own TLS service, lsass, still does once on the server side: results/hostile.txt, H21.)
+    [Fact]
+    public async Task Server_code_does_not_download_the_issuer_named_by_a_client_certificate()
+    {
+        await using var aia = await Demo.Pki.AiaListener.StartAsync();
+        using var http = Client("billing-aia");
+        await Assert.ThrowsAsync<HttpRequestException>(() => http.GetAsync("/whoami", _ct));
+        Assert.DoesNotContain(aia.Hits, hit => hit.Process == System.Diagnostics.Process.GetCurrentProcess().ProcessName);
+    }
+
+    [Fact]
+    public async Task Client_code_does_not_download_the_issuer_named_by_a_server_certificate()
+    {
+        await using var aia = await Demo.Pki.AiaListener.StartAsync();
+        var port = PkiFixture.FreePort();
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(k => k.ListenLocalhost(port, l => l.UseHttps(fixture.Pki.LoadWithKey("server-aia"))));
+        await using var server = builder.Build();
+        server.MapGet("/", () => "aia server");
+        await server.StartAsync(_ct);
+
+        aia.Clear(); // Kestrel may try to download its own issuer at start-up; only the call counts here
+        var start = DateTime.UtcNow;
+        using var http = Client("billing");
+        await Assert.ThrowsAsync<HttpRequestException>(() => http.GetAsync($"https://localhost:{port}/", _ct));
+        Assert.DoesNotContain(aia.Hits, hit => hit.At >= start && hit.Process == System.Diagnostics.Process.GetCurrentProcess().ProcessName);
+    }
+
     // The issuing CA has pathlen:0, yet it signed a CA (subca). The chain must stop at leaf, issuing CA, root.
     [Fact]
     public void Validator_rejects_a_ca_below_the_issuing_ca()
