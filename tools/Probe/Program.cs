@@ -147,13 +147,38 @@ await using (var aia = await AiaListener.StartAsync())
         }
     }
 
-    Console.WriteLine("## H21 client certificate from an unknown CA with AIA and CDP towards the listener (issuer not sent)");
+    // Client and server share this machine's TLS service (lsass), so "from=lsass" does not say which side asked.
+    // OpenSSL does not use the Windows TLS stack: with it on one side, any download comes from the other side.
+    Console.WriteLine("## H21o the AIA client certificate sent by openssl s_client: only the Windows server could download");
     var start = DateTime.UtcNow;
+    var watch = Stopwatch.StartNew();
+    var sClient = await OpenSslAsync(["s_client", "-connect", "localhost:5443", "-servername", "localhost",
+        "-cert", Path.Combine(pki.Directory, "billing-aia.pem"), "-key", Path.Combine(pki.Directory, "billing-aia.key"),
+        "-CAfile", Path.Combine(pki.Directory, "root.pem"), "-quiet"], string.Join("\r\n", "GET /whoami HTTP/1.1", "Host: localhost", "Connection: close", "", ""));
+    Console.WriteLine($"H21o openssl s_client billing-aia -> {AlertOf(sClient)} ({watch.Elapsed.TotalSeconds:0.00} s)");
+    await Task.Delay(TimeSpan.FromSeconds(35));
+    PrintHits("H21o", start);
+
+    aia.Clear();
+    Console.WriteLine("## H21 the same kind of certificate sent by the .NET client: the client's own Windows may download");
+    start = DateTime.UtcNow;
     Console.WriteLine("H21 billing-aia GET /whoami -> " + await CallAsync("billing-aia", "/whoami", []));
     await Task.Delay(TimeSpan.FromSeconds(35)); // late requests still arrive after the handshake ends
     PrintHits("H21", start);
 
-    // H22: a server that sends only its leaf. Kestrel may itself try to download the issuer at start-up.
+    // H22o: openssl s_server presents the AIA server certificate, so only the .NET client could download.
+    aia.Clear();
+    var sServer = StartOpenSsl(["s_server", "-accept", "5448", "-cert", Path.Combine(pki.Directory, "server-aia.pem"),
+        "-key", Path.Combine(pki.Directory, "server-aia.key"), "-www"]);
+    await Task.Delay(TimeSpan.FromSeconds(1));
+    Console.WriteLine("## H22o the AIA server certificate presented by openssl s_server, client as in the repo");
+    start = DateTime.UtcNow;
+    Console.WriteLine("H22o billing GET https://localhost:5448/ -> " + await CallAsync("billing", "/", url: "https://localhost:5448"));
+    await Task.Delay(TimeSpan.FromSeconds(35));
+    PrintHits("H22o", start);
+    sServer.Kill();
+
+    // H22: a Kestrel server that sends only its leaf. Kestrel may itself try to download the issuer at start-up.
     aia.Clear();
     var serverStart = DateTime.UtcNow;
     var aiaServerBuilder = WebApplication.CreateSlimBuilder();
@@ -289,6 +314,39 @@ foreach (var raw in rawUris)
 {
     using var certificate = RawSanCertificate.WithUris(raw);
     Console.WriteLine($"W [{raw}] -> identity={WorkloadIdentity.TryRead(certificate) ?? "(none)"}");
+}
+
+// OpenSSL on PATH, as for certs/make-certs.sh.
+static Process StartOpenSsl(string[] arguments)
+{
+    var psi = new ProcessStartInfo("openssl")
+    {
+        RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+    };
+    foreach (var argument in arguments)
+    {
+        psi.ArgumentList.Add(argument);
+    }
+
+    return Process.Start(psi)!;
+}
+
+static async Task<string> OpenSslAsync(string[] arguments, string input)
+{
+    using var process = StartOpenSsl(arguments);
+    await process.StandardInput.WriteAsync(input);
+    process.StandardInput.Close();
+    var output = process.StandardOutput.ReadToEndAsync();
+    var error = process.StandardError.ReadToEndAsync();
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    await process.WaitForExitAsync(timeout.Token);
+    return await output + await error;
+}
+
+static string AlertOf(string openSslOutput)
+{
+    var index = openSslOutput.IndexOf("alert ", StringComparison.Ordinal);
+    return index < 0 ? "no alert" : openSslOutput[index..].Split(':')[0].Trim();
 }
 
 static string Short(string text) => text.Length <= 160 ? text : text[..160] + "...";

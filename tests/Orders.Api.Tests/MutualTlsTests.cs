@@ -181,7 +181,8 @@ public sealed class MutualTlsTests(PkiFixture fixture)
     }
 
     // AIA: a certificate from an unknown CA names a URL for its issuer. Neither the server nor the client
-    // code may download it. (Windows' own TLS service, lsass, still does once on the server side: results/hostile.txt, H21.)
+    // code may download it. (A Windows client still downloads its own certificate's AIA URL while it builds its
+    // chain: that request happens on the client's machine, not on the server; results/hostile.txt, H21o and H21.)
     [Fact]
     public async Task Server_code_does_not_download_the_issuer_named_by_a_client_certificate()
     {
